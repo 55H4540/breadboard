@@ -291,6 +291,13 @@ body{margin:0}
       <button type="button" data-mode="wire" aria-pressed="false">점퍼선·리드선 <kbd>W</kbd></button>
     </div>
     <label class="toggle"><input type="checkbox" id="showStrips" checked> 내부 연결 구조 보기</label>
+    <label class="toggle">예제 회로
+      <select id="exSel" aria-label="예제 회로 불러오기">
+        <option value="">고르기…</option>
+        <option value="div">저항 전압 분배 (R1·R2)</option>
+        <option value="capser">커패시터 직렬 (220nF·470nF·10µF)</option>
+      </select>
+    </label>
     <span class="spacer"></span>
     <button type="button" class="btn danger" id="resetBtn">전체 초기화</button>
     <span class="confirm" id="resetConfirm" hidden>
@@ -535,6 +542,23 @@ body{margin:0}
     {id:'e10',type:'wire', a:'sc1',  b:'e10', color:'yellow', name:'W8'},
     {id:'e11',type:'wire', a:'sc1g', b:'tn27',color:'black',  name:'W9'}
   ];
+  const EXAMPLES = {
+    div: {comps: EXAMPLE, inst: {out:true, v1:5, gout:false, dmm:'dcv'},
+      note: '예시: 전원 CH1(5V) → R1 1kΩ → R2 2.2kΩ 전압 분배. CH1 −는 GND에 접지했고, 멀티미터와 스코프 CH1이 R1·R2 사이 노드를 재고 있어요. ‘전체 초기화’로 지울 수 있어요.'},
+    capser: {comps: [
+      {id:'x1', type:'wire', a:'psu1p', b:'tp1',  color:'red',   name:'W1'},
+      {id:'x2', type:'wire', a:'psu1n', b:'tn1',  color:'black', name:'W2'},
+      {id:'x3', type:'wire', a:'psu1n', b:'psug', color:'green', name:'W3'},
+      {id:'x4', type:'wire', a:'tp3',   b:'a3',   color:'red',   name:'W4'},
+      {id:'x5', type:'cap',  a:'c3',    b:'c8',   value:220e-9,  name:'C1'},
+      {id:'x6', type:'cap',  a:'b8',    b:'b13',  value:470e-9,  name:'C2'},
+      {id:'x7', type:'cap',  a:'c13',   b:'c18',  value:10e-6,   name:'C3'},
+      {id:'x8', type:'wire', a:'a18',   b:'tn18', color:'black', name:'W5'},
+      {id:'x9', type:'wire', a:'dmmv',  b:'e3',   color:'red',   name:'W6'},
+      {id:'x10',type:'wire', a:'dmmcom',b:'e8',   color:'black', name:'W7'}
+    ], inst: {out:true, v1:5, gout:false, dmm:'dcv'},
+      note: '예시: 전원 CH1(5V) → C1 220nF → C2 470nF → C3 10µF(전해, ＋가 C2 쪽) → GND 직렬. 멀티미터가 C1 양단(3행·8행)을 재고 있어요. 빨강 리드(VΩ)를 높은 쪽, 검정 리드(COM)를 낮은 쪽 다리 행에 옮겨 C2(8행·13행), C3(13행·18행)도 재 보세요.'}
+  };
   const validComp = c => c && HM[c.a] && HM[c.b] && c.a !== c.b &&
     (((c.type === 'res' || c.type === 'cap') && c.value > 0) || (c.type === 'wire' && WC[c.color]));
   function load(){
@@ -918,6 +942,36 @@ body{margin:0}
       if (!changed) break;
     }
     if (inst.out) ch.filter(c => c.same).forEach(c => { c.mode = 'CC'; c.vout = 0; c.iout = c.i; });
+    // 직류 정상상태: 커패시터로만 이어진 '섬' 노드는 전하 보존(처음엔 방전 상태)으로 전압을 정함 → 직렬이면 V = Q/C
+    if (!cs && !ohm && x && capN.length){
+      const p = {}; const f = a => { if (!(a in p)) p[a] = a; while (p[a] !== a){ p[a] = p[p[a]]; a = p[a]; } return a; };
+      const un = (a, b) => { a = f(a); b = f(b); if (a !== b) p[a] = b; };
+      comps.forEach(c => { if (c.type === 'res') un(nd(c.a), nd(c.b)); });
+      if (!inst.fuse) un(nMA, nC);
+      un(nA10, nC);
+      if (gi >= 0){ un(gi, nGp); un(gi, -1); }
+      const driven = new Set([f(-1)]);
+      act.forEach(c => { driven.add(f(c.np)); driven.add(f(c.nm)); });
+      const capC = comps.filter(c => c.type === 'cap').map(c => c.value), cmax = Math.max(...capC);
+      const kIdx = new Map(), isl = r => !driven.has(r);
+      capN.forEach(([a, b]) => { const ra = f(a), rb = f(b); if (ra === rb) return; [ra, rb].forEach(r => { if (isl(r) && !kIdx.has(r)) kIdx.set(r, kIdx.size); }); });
+      const K = kIdx.size;
+      if (K){
+        const A = Array.from({length:K}, () => new Array(K).fill(0)), z = new Array(K).fill(0);
+        const Vd = i => i < 0 ? 0 : x[i];
+        capN.forEach(([a, b], i) => {
+          const ra = f(a), rb = f(b), C = capC[i] / cmax; if (ra === rb) return;
+          [[ra, rb, b], [rb, ra, a]].forEach(([r, o, on]) => {
+            if (!kIdx.has(r)) return; const k = kIdx.get(r);
+            A[k][k] += C;
+            if (kIdx.has(o)) A[k][kIdx.get(o)] -= C; else z[k] += C * Vd(on);
+          });
+        });
+        for (let k = 0; k < K; k++) A[k][k] += 1e-9;
+        const U = gauss(A, z);
+        if (U) for (let i = 0; i < n; i++){ const r = f(i); if (kIdx.has(r)) x[i] = U[kIdx.get(r)]; }
+      }
+    }
     const V = i => (x && i >= 0) ? x[i] : 0;
     const imA = inst.fuse ? 0 : V(nMA) - V(nC), i10 = (V(nA10) - V(nC)) * 100;
 
@@ -1724,6 +1778,15 @@ body{margin:0}
 
   /* ---------- 시작 ---------- */
   if (!load()){ comps = EXAMPLE.map(c => ({...c})); example = true; }
+  $('exSel').addEventListener('change', e => {
+    const ex = EXAMPLES[e.target.value]; e.target.value = '';
+    if (!ex) return;
+    if (comps.length && !example && !window.confirm('지금 보드의 부품과 선을 지우고 예제 회로를 불러올까요?')) return;
+    comps = ex.comps.map(c => ({...c})); Object.assign(inst, ex.inst);
+    selId = null; pending = null; setMode('select');
+    persist(); example = true; exNote.textContent = ex.note; exNote.hidden = false;
+    renderAll(); toast('예제 회로를 불러왔어요.');
+  });
   exNote.hidden = !example;
   renderAll();
 })();
