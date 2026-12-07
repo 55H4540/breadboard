@@ -126,6 +126,12 @@ button:focus-visible,input:focus-visible,.toggle:focus-within{outline:2px solid 
 .bad{opacity:.6}
 .bad .w-out,.bad .lead{stroke:var(--danger-board)}
 .bad .r-body{stroke:var(--danger-board);stroke-width:1.6}
+.c-cer{fill:#e3a33a;stroke:#9b6a1c;stroke-width:.8}
+.c-ele{fill:#2f4f8f;stroke:#1a2f5a;stroke-width:.8}
+.c-stripe{fill:#c9d3e6}
+.c-mark{font:700 6px var(--f-mono);fill:#3a2a10;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.c-minus{font:700 7px var(--f-mono);fill:#2f4f8f;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.bad .c-cer,.bad .c-ele{stroke:var(--danger-board);stroke-width:1.6}
 .handle{fill:var(--board);stroke:var(--sel);stroke-width:2.2;cursor:move}
 .pend{fill:none;stroke:var(--sel);stroke-width:2.2;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{stroke-opacity:.25}}
@@ -213,6 +219,9 @@ button:focus-visible,input:focus-visible,.toggle:focus-within{outline:2px solid 
 .ico{width:14px;height:8px;border-radius:4px;display:inline-block;border:1px solid var(--line)}
 .ico.res{background:var(--r-body);border-color:var(--r-edge)}
 .ico.wire{height:4px;border-radius:2px}
+.ico.cap{width:10px;height:10px;border-radius:50%;background:#e3a33a;border-color:#9b6a1c}
+.ico.cap.ele{background:#2f4f8f;border-color:#1a2f5a;border-radius:3px}
+.s-plus{font:700 10px var(--f-mono);fill:var(--s-pos)}
 .banner{margin:0;font-size:12px;color:var(--ink);background:var(--accent-soft);border-radius:8px;padding:8px 10px}
 .help ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .help b{color:var(--ink);font-weight:500}
@@ -278,6 +287,7 @@ body{margin:0}
     <div class="seg" role="group" aria-label="도구">
       <button type="button" data-mode="select" aria-pressed="true">선택·이동 <kbd>V</kbd></button>
       <button type="button" data-mode="res" aria-pressed="false">저항 놓기 <kbd>R</kbd></button>
+      <button type="button" data-mode="cap" aria-pressed="false">커패시터 놓기 <kbd>C</kbd></button>
       <button type="button" data-mode="wire" aria-pressed="false">점퍼선·리드선 <kbd>W</kbd></button>
     </div>
     <label class="toggle"><input type="checkbox" id="showStrips" checked> 내부 연결 구조 보기</label>
@@ -308,7 +318,7 @@ body{margin:0}
         <h2>회로도 <small id="schemCount"></small></h2>
         <div class="schem-wrap">
           <svg id="schem" role="img" aria-label="배치에 따른 회로도"></svg>
-          <p class="empty" id="schemEmpty" hidden>저항을 배치하면 연결 상태에 맞춰 회로도가 여기에 그려집니다.</p>
+          <p class="empty" id="schemEmpty" hidden>저항이나 커패시터를 배치하면 연결 상태에 맞춰 회로도가 여기에 그려집니다.</p>
         </div>
         <div class="schem-info" id="schemInfo"></div>
       </section>
@@ -353,6 +363,12 @@ body{margin:0}
             <p class="err" id="newErr" hidden></p>
           </div>
           <div class="field">
+            <label class="lbl" for="newCap">새 커패시턴스 (1µF 이상은 극성 있는 전해 커패시터)</label>
+            <input id="newCap" class="txt" type="text" value="100nF" autocomplete="off" spellcheck="false">
+            <div class="chips" data-target="newcap"></div>
+            <p class="err" id="newCapErr" hidden></p>
+          </div>
+          <div class="field">
             <span class="lbl">점퍼선 색 (계기 단자에서 시작하면 단자 색을 따라감)</span>
             <div class="swatches" id="wireColors" role="group" aria-label="점퍼선 색"></div>
           </div>
@@ -373,7 +389,8 @@ body{margin:0}
             <li><b>신호발생기</b>: 파형(Sine/Squ/Tri)을 고르고 FREQ·AMPL·OFST 버튼으로 바꿀 값을 정한 뒤 손잡이로 조절해요. 검정 클립은 접지예요.</li>
             <li><b>스코프</b>: ▲▼로 V/div, ◀▶로 시간축, DC/AC로 입력 결합을 바꾸고, Auto Scale로 한 번에 맞춰요.</li>
             <li><b>멀티미터</b>: 전압·저항은 VΩ–COM, 전류는 mA(또는 10A)–COM에 꽂고 회로에 직렬로 넣어요.</li>
-            <li><b>저항·점퍼선</b>: 시작 구멍 클릭 → 끝 구멍 클릭. 끌어서 놓아도 됩니다.</li>
+            <li><b>저항·커패시터·점퍼선</b>: 시작 구멍 클릭 → 끝 구멍 클릭. 끌어서 놓아도 됩니다.</li>
+            <li><b>커패시터</b>: 직류에서는 충전이 끝난 상태(전류 0)로, 신호발생기가 켜지면 충·방전 과정까지 계산해요. 전해 커패시터는 처음 꽂은 다리가 ＋이고, 줄무늬 쪽이 −예요.</li>
             <li><b>이동·삭제</b>: 몸통을 끌면 통째로, 끝 동그라미를 끌면 한쪽만 이동. <kbd>Delete</kbd>로 삭제, <kbd>Esc</kbd>는 취소.</li>
             <li>배치와 계기 설정은 이 브라우저에 자동 저장됩니다.</li>
           </ul>
@@ -472,6 +489,29 @@ body{margin:0}
     if (!mult) return null;
     return {list:[BC[Math.floor(d/10)], BC[d % 10], mult, GOLD], approx: d * Math.pow(10, e)};
   }
+  /* 커패시터: 값은 F 단위. 단위 없이 숫자만 쓰면 µF */
+  const CPRESETS = ['1nF','10nF','100nF','1µF','10µF','100µF'];
+  function parseC(str){
+    if (str == null) return null;
+    const t = String(str).trim().replace(/\s+/g,'').replace(/f$/i,'');
+    const m = t.match(/^(\d+(?:\.\d+)?|\.\d+)([pnuµμm]?)$/i);
+    if (!m) return null;
+    const u = m[2] === '' ? 'u' : m[2].replace(/[µμ]/,'u').toLowerCase();
+    const v = parseFloat(m[1]) * {p:1e-12, n:1e-9, u:1e-6, m:1e-3}[u];
+    return v >= 1e-12 && v <= 0.1 ? v : null;
+  }
+  function fmtC(v){
+    if (v >= 1e-6) return trim3(v * 1e6) + 'µF';
+    if (v >= 1e-9) return trim3(v * 1e9) + 'nF';
+    return trim3(v * 1e12) + 'pF';
+  }
+  const isEle = c => c.type === 'cap' && c.value >= 1e-6;   // 1µF 이상은 전해(극성 있음)
+  function capCode(v){   // 세라믹 3자리 코드 (예: 100nF → 104)
+    const pf = v * 1e12; if (pf < 10) return trim3(pf) + 'p';
+    const e = Math.floor(Math.log10(pf)) - 1;
+    return '' + Math.round(pf / Math.pow(10, e)) + e;
+  }
+  const fmtVal = c => c.type === 'cap' ? fmtC(c.value) : fmt(c.value);
   const fmtV = v => Math.abs(v) < 1 ? (v * 1000).toFixed(1) + ' mV' : v.toFixed(3) + ' V';
   const fmtI = i => { const a = Math.abs(i); return a < 1e-3 ? (i * 1e6).toFixed(1) + ' µA' : a < 1 ? (i * 1e3).toFixed(3) + ' mA' : i.toFixed(4) + ' A'; };
 
@@ -481,7 +521,7 @@ body{margin:0}
     cp1:'DC', cp2:'DC', td:2e-4, gwave:'sine', gf:1000, ga:1, go:0, gout:false, gsel:'f', gload:'50'};
   let inst = {...DEF_INST};
   let comps = [], selId = null, mode = 'select', pending = null, downHole = null, hover = null, drag = null, schemFocus = null, knobDrag = null;
-  let newVal = 220, wireColor = 'red', example = false, sol = null;
+  let newVal = 220, newCapVal = 100e-9, wireColor = 'red', example = false, sol = null;
   const EXAMPLE = [
     {id:'e1', type:'wire', a:'tp3',  b:'a3',  color:'red',    name:'W1'},
     {id:'e2', type:'res',  a:'c3',   b:'c10', value:1000,     name:'R1'},
@@ -496,7 +536,7 @@ body{margin:0}
     {id:'e11',type:'wire', a:'sc1g', b:'tn27',color:'black',  name:'W9'}
   ];
   const validComp = c => c && HM[c.a] && HM[c.b] && c.a !== c.b &&
-    ((c.type === 'res' && c.value > 0) || (c.type === 'wire' && WC[c.color]));
+    (((c.type === 'res' || c.type === 'cap') && c.value > 0) || (c.type === 'wire' && WC[c.color]));
   function load(){
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
@@ -513,7 +553,7 @@ body{margin:0}
   const getC = id => comps.find(c => c.id === id);
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
   function nextName(type){
-    const pre = type === 'res' ? 'R' : 'W';
+    const pre = type === 'res' ? 'R' : type === 'cap' ? 'C' : 'W';
     let n = 0; comps.forEach(c => { if (c.name && c.name[0] === pre){ const k = parseInt(c.name.slice(1)); if (k > n) n = k; } });
     return pre + (n + 1);
   }
@@ -525,7 +565,7 @@ body{margin:0}
     comps.forEach(c => { if (c.type === 'wire'){ const a = find(HM[c.a].strip), b = find(HM[c.b].strip); if (a !== b) p[a] = b; } });
     return find;
   }
-  const isShort = (c, find) => c.type === 'res' && find(HM[c.a].strip) === find(HM[c.b].strip);
+  const isShort = (c, find) => c.type !== 'wire' && find(HM[c.a].strip) === find(HM[c.b].strip);
   const used = hid => comps.some(c => c.a === hid || c.b === hid);
 
   /* ---------- 요소 ---------- */
@@ -668,6 +708,24 @@ body{margin:0}
       s += `<path class="w-out" d="${d}"/><path class="w-core" d="${d}" style="stroke:${col}"/>`;
       s += `<circle class="tip" cx="${ha.x}" cy="${ha.y}" r="2.4"/><circle class="tip" cx="${hb.x}" cy="${hb.y}" r="2.4"/>`;
       s += `<path class="hit" d="${d}"/>`;
+    } else if (c.type === 'cap'){
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      if (opt.sel) s += `<line class="halo" x1="${ha.x}" y1="${ha.y}" x2="${hb.x}" y2="${hb.y}"/>`;
+      s += `<g transform="translate(${ha.x} ${ha.y}) rotate(${ang.toFixed(2)})"><line class="lead" x1="0" y1="0" x2="${len}" y2="0"/>`;
+      if (isEle(c)){
+        const bl = Math.min(26, Math.max(14, len - 10)), bx = (len - bl) / 2, sw = bl * 0.28;
+        s += `<rect class="c-ele" x="${bx}" y="-7" width="${bl}" height="14" rx="3"/>`;
+        s += `<rect class="c-stripe" x="${bx + bl - sw - 1}" y="-6.2" width="${sw}" height="12.4" rx="1.5"/>`;
+        s += `<text class="c-minus" x="${bx + bl - sw / 2 - 1}" y="0">−</text>`;
+      }
+      s += `<circle class="tip" cx="0" cy="0" r="2.4"/><circle class="tip" cx="${len}" cy="0" r="2.4"/></g>`;
+      if (!isEle(c)) s += `<circle class="c-cer" cx="${mx}" cy="${my}" r="7.5"/><text class="c-mark" x="${mx}" y="${my}">${capCode(c.value)}</text>`;
+      s += `<line class="hit" x1="${ha.x}" y1="${ha.y}" x2="${hb.x}" y2="${hb.y}"/>`;
+      if (!opt.ghost){
+        const lx = mx + nx * 15, ly = my + ny * 15 + 3;
+        const anchor = Math.abs(nx) > 0.7 ? (nx > 0 ? 'start' : 'end') : 'middle';
+        s += `<text class="r-label${opt.warn ? ' warn' : ''}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${opt.warn ? '⚠ ' : ''}${c.name} ${fmtC(c.value)}</text>`;
+      }
     } else {
       const ang = Math.atan2(dy, dx) * 180 / Math.PI;
       const bl = Math.min(30, Math.max(13, len - 12)), bx = (len - bl) / 2;
@@ -711,7 +769,7 @@ body{margin:0}
     if (pending){
       o += `<circle class="pend" cx="${pending.x}" cy="${pending.y}" r="${pending.jack ? 11 : 7.5}"/>`;
       if (hover && hover !== pending){
-        const g = {id:'_ghost', type: mode, value: newVal, color: leadColor(pending, hover), name: ''};
+        const g = {id:'_ghost', type: mode, value: mode === 'cap' ? newCapVal : newVal, color: leadColor(pending, hover), name: ''};
         o += compSVG(g, pending, hover, {ghost: true, bad: !!taken(occ(), hover)});
       }
     }
@@ -764,6 +822,7 @@ body{margin:0}
     } else {
       t = mode === 'select' ? '부품을 끌어 옮기고, 계기 손잡이·버튼을 눌러 조작하세요.'
         : mode === 'res' ? `저항(${fmt(newVal)}): 첫 번째 다리를 꽂을 구멍을 클릭하세요.`
+        : mode === 'cap' ? `커패시터(${fmtC(newCapVal)}): 첫 번째 다리를 꽂을 구멍을 클릭하세요.${newCapVal >= 1e-6 ? ' 전해 커패시터라 첫 다리가 <b>＋</b>예요.' : ''}`
         : `점퍼선·리드선: 시작 구멍이나 계기 단자를 클릭하세요.`;
     }
     statusEl.innerHTML = t;
@@ -803,12 +862,16 @@ body{margin:0}
   const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
   const rmsAC = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
 
-  function solveOnce(eGen){
+  const CLEAK = 1e-9;   // 커패시터 누설(1GΩ) — 떠 있는 노드 방지
+  // cs = null이면 직류 정상상태(커패시터 개방), cs = {G:[C/dt...], v:[이전 전압...]}이면 후진 오일러 한 스텝
+  function solveOnce(eGen, cs){
     const find = buildNets(), earth = find('EARTH');
     const idx = new Map(); let n = 0;
     const nd = hid => { const r = find(HM[hid].strip); if (r === earth) return -1; if (!idx.has(r)) idx.set(r, n++); return idx.get(r); };
     const els = [];
     comps.forEach(c => { if (c.type === 'res') els.push([nd(c.a), nd(c.b), 1 / c.value]); });
+    const capN = comps.filter(c => c.type === 'cap').map(c => [nd(c.a), nd(c.b)]);
+    capN.forEach(([a, b], i) => els.push([a, b, CLEAK + (cs ? cs.G[i] : 0)]));
     const ohm = inst.dmm === 'ohm' || inst.dmm === 'cont';
     const nV = nd('dmmv'), nC = nd('dmmcom'), nMA = nd('dmmma'), nA10 = nd('dmma10');
     if (!ohm) els.push([nV, nC, 1e-7]);
@@ -836,6 +899,7 @@ body{margin:0}
       for (let i = 0; i < n; i++) A[i][i] += 1e-10;
       const inj = (node, I) => { if (node >= 0) z[node] += I; };
       if (ohm){ inj(nV, 1e-3); inj(nC, -1e-3); }
+      if (cs) capN.forEach(([a, b], i) => { const I = cs.G[i] * cs.v[i]; inj(a, I); inj(b, -I); });
       act.filter(c => c.mode === 'CC').forEach(c => { inj(c.np, c.i); inj(c.nm, -c.i); });
       srcs.forEach((s, j) => {
         const r = n + j; if (s.c) s.c.row = r;
@@ -866,16 +930,44 @@ body{margin:0}
     if (gi >= 0) un(gi, -1);
     const floating = [nT1, nT2].map(t => uf(t) !== uf(-1));
     return {ok: !err, err, ch, earth, imA, i10, floating, genFloat, genShort: nGp === -1,
-      vdm: V(nV) - V(nC), idm: imA + i10, t1: V(nT1), t2: V(nT2),
+      vdm: V(nV) - V(nC), idm: imA + i10, t1: V(nT1), t2: V(nT2), capV: capN.map(([a, b]) => V(a) - V(b)),
       vNet: root => { if (root === earth) return 0; return (x && idx.has(root)) ? x[idx.get(root)] : null; }};
   }
   function solve(){
+    const caps = comps.filter(c => c.type === 'cap');
+    // 커패시터가 있으면 한 주기를 시간 적분하고, 주기 정상상태(v(T) = v(0))가 되는 초기 전압을 슈팅법으로 구함
+    const periodic = base => {
+      const K = caps.length, SUB = K > 4 ? 2 : 4, M = NS * SUB, dt = 1 / inst.gf / M;
+      const G = caps.map(c => c.value / dt);
+      const period = (v0, rec) => {
+        let v = v0.slice(); const out = rec ? new Array(NS) : null;
+        for (let m = 1; m <= M; m++){
+          const r = solveOnce(genEMF((m % M) / M), {G, v});
+          if (!r.ok) return null;
+          v = r.capV;
+          if (rec && m % SUB === 0) out[(m / SUB) % NS] = r;
+        }
+        return rec ? out : v;
+      };
+      const w = period(new Array(K).fill(0), false); if (!w) return null;
+      const A = Array.from({length:K}, (_, i) => { const row = new Array(K).fill(0); row[i] = 1; return row; });
+      for (let j = 0; j < K; j++){
+        const e = new Array(K).fill(0); e[j] = 1;
+        const vj = period(e, false); if (!vj) return null;
+        for (let i = 0; i < K; i++) A[i][j] -= vj[i] - w[i];
+      }
+      const x0 = gauss(A, w.slice()) || base.capV;
+      return period(x0, true);
+    };
     const run = () => {
-      const base = solveOnce(inst.gout ? genK() * inst.go : null);
+      const base = solveOnce(inst.gout ? genK() * inst.go : null, null);
       let tab = null;
       if (inst.gout && base.ok){
-        tab = [];
-        for (let i = 0; i < NS; i++){ const r = solveOnce(genEMF(i / NS)); if (!r.ok){ tab = null; break; } tab.push(r); }
+        if (caps.length) tab = periodic(base);
+        else {
+          tab = [];
+          for (let i = 0; i < NS; i++){ const r = solveOnce(genEMF(i / NS), null); if (!r.ok){ tab = null; break; } tab.push(r); }
+        }
       }
       return {base, tab};
     };
@@ -888,7 +980,11 @@ body{margin:0}
     }
     const b = R.base, T = R.tab;
     const series = key => T ? T.map(r => r[key]) : [b[key]];
-    sol = Object.assign({}, b, {tab: !!T, vdmS: series('vdm'), idmS: series('idm'), t1S: series('t1'), t2S: series('t2')});
+    // 전해 커패시터 역전압 확인 (− 다리 쪽 전압이 더 높으면 경고)
+    const capRev = [];
+    if (b.ok && (inst.out || inst.gout) && inst.dmm !== 'ohm' && inst.dmm !== 'cont')
+      caps.forEach((c, i) => { if (!isEle(c)) return; const mn = Math.min(...(T ? T.map(r => r.capV[i]) : [b.capV[i]])); if (mn < -0.5) capRev.push({c, v: mn}); });
+    sol = Object.assign({}, b, {tab: !!T, capRev, vdmS: series('vdm'), idmS: series('idm'), t1S: series('t1'), t2S: series('t2')});
   }
 
   function dmmFmt(v, u){
@@ -1044,10 +1140,14 @@ body{margin:0}
     else if (S && S.ok && inst.gout && used('genp') && S.genFloat)
       w.push('신호발생기 신호가 돌아올 접지 경로가 없어요. 검정 클립을 회로의 기준점(접지)에 물리세요.');
     if (S && S.ok) [1,2].forEach(k => { if (inst['on' + k] && used('sc' + k) && S.floating[k-1]) w.push(`스코프 CH${k}: 회로가 접지에 연결돼 있지 않아 측정값이 떠 있어요. 접지클립을 회로의 기준점(−)에 물리세요.`); });
+    if (S && S.ok && S.capRev) S.capRev.forEach(({c, v}) => w.push(`${c.name}(전해 ${fmtC(c.value)})에 역방향 전압 ${fmtV(-v)}이 걸려요. ＋ 다리(${HM[c.a].label})를 더 높은 전압 쪽에 꽂으세요. 실제로는 부풀거나 터질 수 있어요.`));
     $('instWarn').innerHTML = w.map(t => `<li>${t}</li>`).join('');
   }
 
-  function solveAll(){ solve(); updateInstUI(); renderSchem(); updateStatus(); }
+  function solveAll(){
+    solve(); updateInstUI(); renderSchem(); updateStatus();
+    if (comps.some(c => c.type === 'cap')){ renderList(); const c = getC(selId); if (c && c.type === 'cap') updateCapWarn(c); }
+  }
 
   /* ---------- 회로도 ---------- */
   function renderSchem(){
@@ -1076,7 +1176,7 @@ body{margin:0}
     const warns = [];
     for (const r in members){ const I = info(r); if (I.pos && I.neg && members[r].some(s => strips[s].w || strips[s].psu)) warns.push('＋와 −가 바로 이어져 있어요 (전원 단락).'); }
 
-    const res = comps.filter(c => c.type === 'res');
+    const res = comps.filter(c => c.type !== 'wire');
     if (!res.length){
       schemSvg.hidden = true; schemEmpty.hidden = false; $('schemCount').textContent = '';
       schemInfo.innerHTML = warns.length ? `<ul>${[...new Set(warns)].map(w => `<li class="w">${w}</li>`).join('')}</ul>` : '';
@@ -1188,25 +1288,37 @@ body{margin:0}
       }
 
       const zig = (x, y0, len) => { const n = 6, h = len / n; let d = ` L${x} ${y0}`; for (let i = 0; i < n; i++) d += ` L${x + (i % 2 ? -6 : 6)} ${(y0 + h * (i + 0.5)).toFixed(1)}`; return d + ` L${x} ${y0 + len}`; };
+      const capSym = (c, x, y0, len, plusTop) => {
+        const mid = y0 + len / 2, ele = isEle(c);
+        let d = ` L${x} ${y0}`;
+        if (ele && !plusTop) d += ` L${x} ${mid - 3.5} M${x - 11} ${mid - 6} Q${x} ${mid - 1} ${x + 11} ${mid - 6}`;
+        else d += ` L${x} ${mid - 3} M${x - 11} ${mid - 3} L${x + 11} ${mid - 3}`;
+        if (ele && plusTop) d += ` M${x - 11} ${mid + 6} Q${x} ${mid + 1} ${x + 11} ${mid + 6} M${x} ${mid + 3.5}`;
+        else d += ` M${x - 11} ${mid + 3} L${x + 11} ${mid + 3} M${x} ${mid + 3}`;
+        return d + ` L${x} ${y0 + len}`;
+      };
+      const plusMark = (c, x, y0, len, plusTop) => isEle(c) ? `<text class="s-plus" x="${x - 19}" y="${plusTop ? y0 + len / 2 - 6 : y0 + len / 2 + 13}">+</text>` : '';
+      const sym = (c, x, y0, len, plusTop) => c.type === 'cap' ? capSym(c, x, y0, len, plusTop) : zig(x, y0, len);
       items.forEach(it => {
-        const c = it.c, x = it.x, yu = bar[it.u].y;
+        const c = it.c, x = it.x, yu = bar[it.u].y, plusTop = it.u === it.na;
         const cls = `s-res${c.id === selId ? ' sel' : ''}${it.short ? ' warn' : ''}`;
         let g = `<g class="${cls}" data-cid="${c.id}">`;
         let cur = '';
-        if (showV){ const va = sol.vNet(it.na), vb = sol.vNet(it.nb); if (va != null && vb != null) cur = fmtI(Math.abs(va - vb) / c.value); }
+        if (showV && c.type === 'res'){ const va = sol.vNet(it.na), vb = sol.vNet(it.nb); if (va != null && vb != null) cur = fmtI(Math.abs(va - vb) / c.value); }
         if (it.short){
-          const d = `M${x} ${yu}` + zig(x, yu + 12, 34) + ` L${x} ${yu + 56} L${x + 26} ${yu + 56} L${x + 26} ${yu}`;
-          g += `<path class="s-wire" d="${d}"/><rect class="s-hit" x="${x - 10}" y="${yu}" width="46" height="58"/>`;
-          g += `<text class="s-lbl" x="${x + 32}" y="${yu + 30}">${c.name} 단락</text><text class="s-val" x="${x + 32}" y="${yu + 43}">${fmt(c.value)}</text>`;
+          const d = `M${x} ${yu}` + sym(c, x, yu + 12, 34, true) + ` L${x} ${yu + 56} L${x + 26} ${yu + 56} L${x + 26} ${yu}`;
+          g += `<path class="s-wire" d="${d}"/><rect class="s-hit" x="${x - 10}" y="${yu}" width="46" height="58"/>` + plusMark(c, x, yu + 12, 34, true);
+          g += `<text class="s-lbl" x="${x + 32}" y="${yu + 30}">${c.name} 단락</text><text class="s-val" x="${x + 32}" y="${yu + 43}">${fmtVal(c)}</text>`;
         } else {
           const yl = bar[it.l].y, b0 = yu + ROW / 2 - 17, b1 = b0 + 34;
-          let d = `M${x} ${yu}` + zig(x, b0, 34);
+          let d = `M${x} ${yu}` + sym(c, x, b0, 34, plusTop);
+          if (c.type === 'cap') g += plusMark(c, x, b0, 34, plusTop);
           G.nets.filter(n => n !== it.u && n !== it.l && bar[n].y > b1 && bar[n].y < yl && bar[n].mn <= x && bar[n].mx >= x)
             .map(n => bar[n].y).sort((a,b) => a - b)
             .forEach(yc => d += ` L${x} ${yc - 5} A5 5 0 0 1 ${x} ${yc + 5}`);
           d += ` L${x} ${yl}`;
           g += `<path class="s-wire" d="${d}"/><rect class="s-hit" x="${x - 10}" y="${yu}" width="20" height="${yl - yu}"/>`;
-          g += `<text class="s-lbl" x="${x + 12}" y="${yu + ROW / 2 - 5}">${c.name}</text><text class="s-val" x="${x + 12}" y="${yu + ROW / 2 + 8}">${fmt(c.value)}</text>`;
+          g += `<text class="s-lbl" x="${x + 14}" y="${yu + ROW / 2 - 5}">${c.name}</text><text class="s-val" x="${x + 14}" y="${yu + ROW / 2 + 8}">${fmtVal(c)}</text>`;
           if (cur) g += `<text class="s-cur" x="${x + 12}" y="${yu + ROW / 2 + 20}">${cur}</text>`;
         }
         out += g + '</g>';
@@ -1221,14 +1333,15 @@ body{margin:0}
     schemSvg.setAttribute('width', vw);
     schemSvg.setAttribute('height', vh);
     schemSvg.innerHTML = out;
-    $('schemCount').textContent = `노드 ${nodeCount} · 저항 ${res.length}`;
+    const nCap = res.filter(c => c.type === 'cap').length;
+    $('schemCount').textContent = `노드 ${nodeCount} · 저항 ${res.length - nCap}` + (nCap ? ` · 커패시터 ${nCap}` : '');
 
     ends.forEach(e => {
       if (e.na === e.nb) warns.push(`${e.c.name}: 두 다리가 같은 노드에 있어 단락됩니다.`);
       [[e.na, e.c.a], [e.nb, e.c.b]].forEach(([n, hid]) => { if (isOpen(n)) warns.push(`${e.c.name}: ${HM[hid].label} 쪽 다리가 다른 곳과 연결되지 않았어요.`); });
     });
     let h = warns.length ? `<ul>${[...new Set(warns)].map(w => `<li class="w">${w}</li>`).join('')}</ul>` : '<p class="ok" style="margin:0">단락이나 떠 있는 다리가 없어요.</p>';
-    h += `<p class="note">${showV ? `파란 숫자는 계산된 노드 전압(− 단자 기준)과 저항 전류예요${inst.gout ? '(신호발생기가 켜져 있으면 직류 평균값)' : ''}. ` : ''}점퍼선·리드선은 도선으로 합쳐지고, 계기는 회로도에 그리지 않아요. 선이 반원으로 넘어가는 곳은 연결되지 않은 교차입니다.</p>`;
+    h += `<p class="note">${showV ? `파란 숫자는 계산된 노드 전압(− 단자 기준)과 저항 전류예요${inst.gout ? '(신호발생기가 켜져 있으면 직류 평균값)' : ''}. ` : ''}${nCap ? '직류 기준으로 커패시터에는 전류가 흐르지 않아요(충전 완료). ' : ''}점퍼선·리드선은 도선으로 합쳐지고, 계기는 회로도에 그리지 않아요. 선이 반원으로 넘어가는 곳은 연결되지 않은 교차입니다.</p>`;
     schemInfo.innerHTML = h;
   }
   schemSvg.addEventListener('click', e => { const g = e.target.closest('[data-cid]'); if (g){ if (mode !== 'select') setMode('select'); select(g.dataset.cid); } });
@@ -1238,25 +1351,27 @@ body{margin:0}
   /* ---------- 목록·선택 패널 ---------- */
   function renderList(){
     const find = buildNets();
-    const nr = comps.filter(c => c.type === 'res').length, nw = comps.length - nr;
-    $('count').textContent = `저항 ${nr} · 선 ${nw}`;
-    if (!comps.length){ list.innerHTML = '<li><p class="empty">아직 배치된 부품이 없어요. 위에서 ‘저항 놓기’나 ‘점퍼선·리드선’을 고른 뒤 구멍을 클릭하세요.</p></li>'; return; }
+    const nr = comps.filter(c => c.type === 'res').length, nc = comps.filter(c => c.type === 'cap').length, nw = comps.length - nr - nc;
+    $('count').textContent = `저항 ${nr}` + (nc ? ` · 커패시터 ${nc}` : '') + ` · 선 ${nw}`;
+    if (!comps.length){ list.innerHTML = '<li><p class="empty">아직 배치된 부품이 없어요. 위에서 ‘저항 놓기’·‘커패시터 놓기’나 ‘점퍼선·리드선’을 고른 뒤 구멍을 클릭하세요.</p></li>'; return; }
+    const rev = new Set(sol && sol.capRev ? sol.capRev.map(r => r.c.id) : []);
     list.innerHTML = comps.map(c => {
-      const ico = c.type === 'res' ? '<i class="ico res"></i>' : `<i class="ico wire" style="background:${WC[c.color].hex}"></i>`;
-      const val = c.type === 'res' ? fmt(c.value) : (HM[c.a].jack || HM[c.b].jack ? '리드선' : WC[c.color].name);
-      const tag = isShort(c, find) ? '<span class="tag">단락</span>' : '';
+      const ico = c.type === 'res' ? '<i class="ico res"></i>' : c.type === 'cap' ? `<i class="ico cap${isEle(c) ? ' ele' : ''}"></i>` : `<i class="ico wire" style="background:${WC[c.color].hex}"></i>`;
+      const val = c.type === 'wire' ? (HM[c.a].jack || HM[c.b].jack ? '리드선' : WC[c.color].name) : fmtVal(c);
+      const tag = isShort(c, find) ? '<span class="tag">단락</span>' : rev.has(c.id) ? '<span class="tag">역전압</span>' : '';
       return `<li><button type="button" class="item${c.id === selId ? ' on' : ''}" data-cid="${c.id}">${ico}<span class="nm">${c.name}</span><span class="val">${val}${tag}</span><span class="pos">${HM[c.a].label} ↔ ${HM[c.b].label}</span></button></li>`;
     }).join('');
   }
   list.addEventListener('click', e => { const b = e.target.closest('[data-cid]'); if (b) select(b.dataset.cid); });
 
   const chipsHTML = () => PRESETS.map(p => `<button type="button" class="chip" data-v="${p}">${p}</button>`).join('');
+  const capChipsHTML = () => CPRESETS.map(p => `<button type="button" class="chip" data-v="${p}">${p}</button>`).join('');
   const swatchHTML = cur => Object.entries(WC).map(([k,v]) =>
     `<button type="button" class="sw" data-color="${k}" style="background:${v.hex}" aria-pressed="${k === cur}" aria-label="${v.name}" title="${v.name}"></button>`).join('');
 
   function renderSel(){
     const c = getC(selId);
-    if (!c){ selBox.innerHTML = '<p class="empty">보드나 회로도에서 부품을 클릭하면 여기서 저항값·색을 바꾸거나 삭제할 수 있어요.</p>'; return; }
+    if (!c){ selBox.innerHTML = '<p class="empty">보드나 회로도에서 부품을 클릭하면 여기서 저항값·커패시턴스·색을 바꾸거나 삭제할 수 있어요.</p>'; return; }
     const pos = `<p class="pos-line">위치 <code>${HM[c.a].label}</code> ↔ <code>${HM[c.b].label}</code></p>`;
     if (c.type === 'res'){
       selBox.innerHTML = `<div class="sel-title"><b>${c.name}</b><span>저항</span></div>
@@ -1281,6 +1396,34 @@ body{margin:0}
         inp.value = b.dataset.v; $('selErr').hidden = true; inp.removeAttribute('aria-invalid'); apply(parseR(b.dataset.v));
       });
       updateBands(c);
+    } else if (c.type === 'cap'){
+      const capBody = () => isEle(c)
+        ? `전해 커패시터 · 극성 있음: <b>＋ ${HM[c.a].label}</b>, − ${HM[c.b].label} (줄무늬 쪽)`
+        : `세라믹 커패시터 · 극성 없음 · 표기 <b>${capCode(c.value)}</b>`;
+      selBox.innerHTML = `<div class="sel-title"><b>${c.name}</b><span>커패시터</span></div>
+        <label class="lbl" for="selValue">커패시턴스 (예: 100n, 0.1µ, 4.7µF, 100µF)</label>
+        <input id="selValue" class="txt" type="text" value="${fmtC(c.value)}" autocomplete="off" spellcheck="false">
+        <div class="chips" id="selChips">${capChipsHTML()}</div>
+        <p class="err" id="selErr" hidden></p>
+        <p class="pos-line" id="selCapInfo">${capBody()}</p>
+        ${pos}<p class="warnline" id="selWarn" hidden></p>
+        <button type="button" class="btn" id="flipBtn">다리 방향 뒤집기</button>
+        <button type="button" class="btn danger" id="delBtn">이 커패시터 삭제</button>`;
+      const inp = $('selValue');
+      const refresh = () => { $('selCapInfo').innerHTML = capBody(); $('flipBtn').hidden = !isEle(c); updateCapWarn(c); };
+      const apply = v => { c.value = v; save(); render(); renderList(); solveAll(); refresh(); };
+      inp.addEventListener('input', () => {
+        const v = parseC(inp.value), err = $('selErr');
+        if (v){ err.hidden = true; inp.removeAttribute('aria-invalid'); apply(v); }
+        else { err.hidden = false; err.textContent = '숫자와 단위로 입력하세요. 예: 100n, 0.1µ, 4.7µF, 100µF (숫자만 쓰면 µF)'; inp.setAttribute('aria-invalid','true'); }
+      });
+      inp.addEventListener('change', () => { if (parseC(inp.value)) inp.value = fmtC(c.value); });
+      $('selChips').addEventListener('click', e => {
+        const b = e.target.closest('[data-v]'); if (!b) return;
+        inp.value = b.dataset.v; $('selErr').hidden = true; inp.removeAttribute('aria-invalid'); apply(parseC(b.dataset.v));
+      });
+      $('flipBtn').addEventListener('click', () => { const t = c.a; c.a = c.b; c.b = t; save(); renderAll(); });
+      refresh();
     } else {
       const isLead = HM[c.a].jack || HM[c.b].jack;
       selBox.innerHTML = `<div class="sel-title"><b>${c.name}</b><span>${isLead ? '리드선' : '점퍼선'}</span></div>
@@ -1295,6 +1438,13 @@ body{margin:0}
       });
     }
     $('delBtn').addEventListener('click', () => del(c.id));
+  }
+  function updateCapWarn(c){
+    const w = $('selWarn'); if (!w) return;
+    const r = sol && sol.capRev && sol.capRev.find(x => x.c.id === c.id);
+    const msg = isShort(c, buildNets()) ? '두 다리가 같은 줄(또는 선으로 이어진 줄)에 있어 커패시터가 단락됩니다. 한쪽 다리를 다른 행으로 옮기세요.'
+      : r ? `역방향 전압 ${fmtV(-r.v)}이 걸려 있어요. ‘다리 방향 뒤집기’로 ＋를 높은 전압 쪽에 두세요.` : '';
+    w.hidden = !msg; w.textContent = msg;
   }
   function updateBands(c){
     const el = $('selBands'); if (!el) return;
@@ -1327,6 +1477,8 @@ body{margin:0}
     if (taken(o, h2)){ toast(`${h2.label} 구멍에는 이미 ${o[h2.id].name} 다리가 꽂혀 있어요.`); return false; }
     const c = mode === 'res'
       ? {id: uid(), type:'res', a:h1.id, b:h2.id, value:newVal, name: nextName('res')}
+      : mode === 'cap'
+      ? {id: uid(), type:'cap', a:h1.id, b:h2.id, value:newCapVal, name: nextName('cap')}
       : {id: uid(), type:'wire', a:h1.id, b:h2.id, color: leadColor(h1, h2), name: nextName('wire')};
     comps.push(c); pending = null; selId = c.id;
     save(); renderAll();
@@ -1498,7 +1650,7 @@ body{margin:0}
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Delete' || e.key === 'Backspace'){ if (selId){ del(selId); e.preventDefault(); } }
     else if (e.key === 'Escape'){ pending = null; downHole = null; if (drag){ drag = null; svg.classList.remove('dragging'); } select(null); }
-    else { const k = e.key.toLowerCase(); if (k === 'v') setMode('select'); else if (k === 'r') setMode('res'); else if (k === 'w') setMode('wire'); }
+    else { const k = e.key.toLowerCase(); if (k === 'v') setMode('select'); else if (k === 'r') setMode('res'); else if (k === 'c') setMode('cap'); else if (k === 'w') setMode('wire'); }
   });
 
   /* ---------- 툴바·패널 ---------- */
@@ -1542,6 +1694,21 @@ body{margin:0}
     else { err.hidden = false; err.textContent = '숫자와 단위로 입력하세요. 예: 220, 1k, 4.7k, 10kΩ'; newInp.setAttribute('aria-invalid','true'); }
   });
   newInp.addEventListener('change', () => { if (parseR(newInp.value)) newInp.value = fmt(newVal); });
+
+  const capInp = $('newCap');
+  const capChips = document.querySelector('.chips[data-target="newcap"]');
+  capChips.innerHTML = capChipsHTML();
+  capChips.addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    capInp.value = b.dataset.v; newCapVal = parseC(b.dataset.v); $('newCapErr').hidden = true; capInp.removeAttribute('aria-invalid');
+    if (mode !== 'cap') setMode('cap'); else render();
+  });
+  capInp.addEventListener('input', () => {
+    const v = parseC(capInp.value), err = $('newCapErr');
+    if (v){ newCapVal = v; err.hidden = true; capInp.removeAttribute('aria-invalid'); render(); }
+    else { err.hidden = false; err.textContent = '숫자와 단위로 입력하세요. 예: 100n, 0.1µ, 4.7µF, 100µF (숫자만 쓰면 µF)'; capInp.setAttribute('aria-invalid','true'); }
+  });
+  capInp.addEventListener('change', () => { if (parseC(capInp.value)) capInp.value = fmtC(newCapVal); });
 
   const wcBox = $('wireColors');
   wcBox.innerHTML = swatchHTML(wireColor);
